@@ -1,0 +1,16 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow160577.mathoverflow_160577",
+    "Mathoverflow160577.hsc_sup_normalCore_eq",
+    "Mathoverflow160577.hsc_normalCore_strictMono",
+    "Mathoverflow160577.hsc_pairwise_double_coset_comm"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

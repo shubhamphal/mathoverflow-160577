@@ -1,0 +1,146 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Finite Homogeneous Single-Chain Group Inclusions Are Dedekind (MathOverflow 160577)"
+  description: >-
+    Complete, self-contained, Classification-free Lean 4 resolution of the
+    finite group-subgroup question in MathOverflow question 160577 (posed by
+    Sebastien Palcoux on March 16, 2014; edited April 3, 2014), with companion
+    AMS LaTeX paper in paper/mathoverflow_160577.tex. Proves from the single
+    Mathlib import Mathlib.GroupTheory.PGroup that in every finite homogeneous
+    single-chain (HSC) subgroup inclusion H <= G, every strictly larger
+    intermediate subgroup K (H < K) satisfies the global normal-core
+    factorization H sup K.normalCore = K, whence global normal cores grow
+    strictly along [H, G], any two intermediate subgroups K_1, K_2 in [H, G]
+    satisfy K_1 g K_2 = K_2 g K_1 for all g in G, and every strict intermediate
+    subgroup H < K < G satisfies Teruya's normality criterion H g K = K g H for
+    all g in G.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.GR", "math.OA"]
+  msc2020: ["20E15", "20B15", "20D10", "46L37"]
+
+sources:
+  - title: "Finite Homogeneous Single-Chain Group Inclusions Are Dedekind"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_160577.tex"
+    relationship: "other"
+    note: "Original unconditional, zero-CFSG proof of the global normal-core factorization H sup K.normalCore = K (for H < K), strict core monotonicity, pairwise double-coset commutativity, and Dedekind normality H g K = K g H (for H < K < G) for all finite homogeneous single-chain group inclusions, combining an elementary semisimple decomposition and Baer's dichotomy in the non-abelian minimal-normal case with Clifford-Mackey descent and p-torsion central-extension splitting in the abelian minimal-normal case, formalized in Mathoverflow160577.lean with AMS paper paper/mathoverflow_160577.{tex,pdf}."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Are the homogeneous single chain subfactors, Dedekind?"
+    authors:
+      - "Sebastien Palcoux"
+    type: "website"
+    location: "https://mathoverflow.net/questions/160577"
+    relationship: "background"
+    note: "Source MathOverflow question 160577 (asked March 16, 2014; edited April 3, 2014), introducing homogeneous single-chain (HSC) subfactor and group-subgroup inclusions and asking whether every finite HSC group inclusion H <= G satisfies H g K = K g H for all H < K < G and g in G."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+  - title: "Normal intermediate subfactors"
+    authors:
+      - "Tamotsu Teruya"
+    type: "paper"
+    location: "Journal of the Mathematical Society of Japan 50 (1998), no. 2, 469-490"
+    relationship: "background"
+    note: "Establishes the double-coset commutation criterion H g K = K g H (for all g in G) characterizing normal intermediate subfactors of a finite group-subgroup subfactor (R^G subset R^H)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Classes of finite groups and their properties"
+    authors:
+      - "Reinhold Baer"
+    type: "paper"
+    location: "Illinois Journal of Mathematics 1 (1957), no. 2, 115-187"
+    relationship: "background"
+    note: "Classical dichotomy for minimal normal subgroups of finite primitive groups, used without CFSG to exclude non-abelian minimal normal subgroups."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "Representations induced in an invariant subgroup"
+    authors:
+      - "Alfred H. Clifford"
+    type: "paper"
+    location: "Annals of Mathematics (2) 38 (1937), no. 3, 533-550"
+    relationship: "background"
+    note: "Isotypic decomposition and stabilizer restriction under normal subgroups, formalized directly on finite abelian subgroups in the abelian minimal-normal descent."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained, Classification-free proof from only
+    Mathlib.GroupTheory.PGroup of the global normal-core factorization
+    hsc_sup_normalCore_eq, strict global normal-core monotonicity
+    hsc_normalCore_strictMono, all-pairs double-coset commutativity
+    hsc_pairwise_double_coset_comm, and the affirmative resolution
+    mathoverflow_160577 of the finite group-subgroup question of MathOverflow
+    160577. The general question for non-group-subgroup irreducible finite-index
+    HSC subfactors remains open.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system performing mathematical proof discovery, Lean 4 formalization, independent referee and comparator verification, and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 1 hour end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 160577 (Sebastien Palcoux, 2014); formalized directly over Mathlib.GroupTheory.PGroup without CFSG, sorry, decide tactic, native_decide, heartbeat overrides, or custom axioms, and audited independently."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the Classification-free normal-core factorization proof, wrote Mathoverflow160577.lean, and prepared paper/mathoverflow_160577.tex."
+
+fidelity:
+  divergences: >-
+    Resolves the finite group-subgroup question explicitly posed in the
+    Group-subgroup case section of MathOverflow question 160577 verbatim: for
+    every finite group G and subgroup H <= G whose intermediate subgroup
+    interval {K : Subgroup G | H <= K} is a chain with pairwise isomorphic
+    reduced covering links (A / A_B <= B / A_B) ~ (C / C_D <= D / C_D), every
+    strict intermediate subgroup H < K < G satisfies H g K = K g H for all g in
+    G. The general question for arbitrary irreducible finite-index HSC
+    subfactors not coming from finite group inclusions is outside scope and
+    remains open.
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator across all four exported theorems (zero sorry, zero decide tactic or native_decide, zero maxHeartbeats overrides, zero CFSG dependence, strictly standard axioms propext, Classical.choice, and Quot.sound), verbatim fidelity audit against MathOverflow question 160577, computational verification on explicit affine and wreath-product HSC families and non-homogeneous counterexamples, and programmatic declaration-level alignment check against paper/mathoverflow_160577.tex."
+
+alignment:
+  namespace: "Mathoverflow160577"
+  statements:
+    - source: "Theorem 1.2 (paper/mathoverflow_160577.tex); affirmative resolution of the finite group-subgroup case of MathOverflow question 160577"
+      lean: "Mathoverflow160577.mathoverflow_160577"
+      module: "Mathoverflow160577"
+      status: "proved"
+      note: "Proves that for every finite group G and HSC subgroup H <= G, every strict intermediate subgroup H < K < top and every g : G satisfy H g K = K g H."
+    - source: "Theorem 1.3 (paper/mathoverflow_160577.tex); strong global normal-core factorization"
+      lean: "Mathoverflow160577.hsc_sup_normalCore_eq"
+      module: "Mathoverflow160577"
+      status: "proved"
+      note: "Proves that for every finite group G and HSC subgroup H <= G, every strictly larger subgroup K > H satisfies H sup K.normalCore = K."
+    - source: "Corollary 1.4 (paper/mathoverflow_160577.tex); strict monotonicity of global normal cores"
+      lean: "Mathoverflow160577.hsc_normalCore_strictMono"
+      module: "Mathoverflow160577"
+      status: "proved"
+      note: "Proves that for every finite group G and HSC subgroup H <= G, H <= K_1 < K_2 implies K_1.normalCore < K_2.normalCore."
+    - source: "Corollary 1.5 (paper/mathoverflow_160577.tex); pairwise double-coset commutativity on [H, G]"
+      lean: "Mathoverflow160577.hsc_pairwise_double_coset_comm"
+      module: "Mathoverflow160577"
+      status: "proved"
+      note: "Proves that for every finite group G and HSC subgroup H <= G, any two intermediate subgroups K_1, K_2 >= H and every g : G satisfy K_1 g K_2 = K_2 g K_1."

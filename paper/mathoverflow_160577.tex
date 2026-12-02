@@ -1,0 +1,457 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{array}
+\usepackage[expansion=false]{microtype}
+\usepackage{booktabs}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\leandus}{\textunderscore\allowbreak}
+\newcommand{\leandecl}[2]{{\let\_\leandus\texttt{#1}} (line~#2)}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\core}{\mathrm{core}}
+\newcommand{\img}{\mathrm{img}}
+\newcommand{\Stab}{\mathrm{Stab}}
+\newcommand{\NormBy}{\mathrm{NormBy}}
+\newcommand{\IrrIso}{\mathrm{IrrIso}}
+\newcommand{\isoComp}{\mathrm{isoComp}}
+\newcommand{\stabSub}{\mathrm{stabSub}}
+
+\title[Finite Homogeneous Single-Chain Group Inclusions Are Dedekind]{Finite Homogeneous Single-Chain Group Inclusions\\Are Dedekind}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+\date{December 2026}
+
+\subjclass[2020]{Primary 20E15; Secondary 20B15, 20D10, 46L37}
+\keywords{Subgroup lattice interval, homogeneous single-chain inclusion, Dedekind interval, normal intermediate subfactor, primitive permutation group, Baer dichotomy, Clifford theory, Lean~4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Let $H \le G$ be a subgroup of a finite group $G$. Following S.~Palcoux (MathOverflow Question~160577, 2014), the inclusion $H \le G$ is called \emph{homogeneous single chain} (HSC) if the interval $[H, G] = \{K \le G : H \le K\}$ is totally ordered by inclusion, say $H = K_0 < K_1 < \dots < K_r = G$, and for any two covering steps $K_i \lessdot K_{i+1}$ and $K_j \lessdot K_{j+1}$ there exists a group isomorphism $K_{i+1} / \core_{K_{i+1}}(K_i) \xrightarrow{\sim} K_{j+1} / \core_{K_{j+1}}(K_j)$ mapping the image of $K_i$ onto the image of $K_j$. We answer the finite group-subgroup question of MathOverflow~160577 affirmatively by proving the stronger global normal-core factorization $K = H \cdot \core_G(K)$ for every intermediate subgroup $K$ with $H < K \le G$. As immediate corollaries, $K \mapsto \core_G(K)$ is strictly increasing on $[H, G]$, every pair $K_1, K_2 \in [H, G]$ satisfies the double-coset commutation law $K_1 g K_2 = K_2 g K_1$ for all $g \in G$, and every strict intermediate subgroup $H < K < G$ satisfies Teruya's normality criterion $H g K = K g H$ for all $g \in G$, so $[H, G]$ is Dedekind. The proof avoids the Classification of Finite Simple Groups, combining an elementary semisimple decomposition and Baer's dichotomy in the non-abelian minimal-normal case with Clifford--Mackey descent and $p$-torsion splitting of central extensions in the abelian minimal-normal case. All results are formalized in Lean~4 from the single Mathlib module \texttt{Mathlib.GroupTheory.PGroup}.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+\subsection{Background and problem statement}
+Let $(\mathcal{N} \subset \mathcal{M})$ be an irreducible finite-index inclusion of type~$\mathrm{II}_1$ factors. By Watatani's finiteness theorem~\cite{Watatani1996}, its lattice $\mathcal{L}(\mathcal{N} \subset \mathcal{M})$ of intermediate subfactors is finite. Teruya~\cite{Teruya1998} introduced the notion of a \emph{normal} intermediate subfactor $\mathcal{K} \in \mathcal{L}(\mathcal{N} \subset \mathcal{M})$ (requiring the Jones projection $e_{\mathcal{K}}$ and its Fourier transform $\mathcal{F}(e_{\mathcal{K}})$ to be central in the relative commutants $\mathcal{N}' \cap \mathcal{M}_1$ and $\mathcal{M}' \cap \mathcal{M}_2$, i.e., $e_{\mathcal{K}}$ is bicentral in the two-box planar algebra) and proved in~\cite[Section~3, p.~476]{Teruya1998} that for the outer-action group-subgroup subfactor $(\mathcal{R}^G \subset \mathcal{R}^H)$ attached to a finite group $G$ and subgroup $H \le G$, an intermediate subfactor $\mathcal{R}^K$ ($H \le K \le G$) is normal in $(\mathcal{R}^G \subset \mathcal{R}^H)$ if and only if
+\begin{equation}\label{eq:teruya}
+H g K = K g H \qquad \text{for all } g \in G.
+\end{equation}
+In subsequent work on subfactor planar algebras and subgroup intervals, Palcoux~\cite{Palcoux2018} and Balodi and Palcoux~\cite{BalodiPalcoux2018} called an inclusion $H \le G$ (and its interval $[H, G]$) \emph{Dedekind} if every $K \in [H, G]$ satisfies~\eqref{eq:teruya}, by analogy with Dedekind groups.
+
+Even when $[H, G]$ is a three-element chain $H < K < G$, the Dedekind property fails without homogeneity: in response to preliminary inquiries of Palcoux~\cite{PalcouxHolt2014}, D.~Holt exhibited non-homogeneous counterexamples including $C_6 < D_{12} < \mathrm{PSL}(2, 11)$ (of step indices $2$ and $55$) and a chain $H < K < A_{10}$ with equal step indices $[A_{10} : K] = [K : H] = 120$. In March 2014, Palcoux~\cite{MO160577} introduced the following homogeneity condition on covering steps of a totally ordered interval $[H, G]$.
+
+\begin{definition}[Local normal core, reduced link, and HSC inclusion]\label{def:hsc}
+Let $G$ be a group and $A, B \le G$ subgroups.
+\begin{enumerate}
+\item The \emph{local normal core} $A_B = \core_B(A)$ is the largest normal subgroup of $B$ contained in $A \cap B$, formalized as \leandecl{core}{65} with normality instance \leandecl{core\_normal}{69}. When $A \le B$, it identifies with $\{x \in A : b x b^{-1} \in A \text{ for all } b \in B\} \trianglelefteq B$.
+\item The \emph{reduced image} of $A$ in $B / A_B$ is \leandecl{img}{73}, equal to $A / A_B$ whenever $A \le B$.
+\item Two pairs $(A, B)$ and $(C, D)$ of subgroups of $G$ are \emph{inclusion-equivalent}, written $(A \le B) \sim (C \le D)$ and formalized as \leandecl{IncEquiv}{78}, if there exists a group isomorphism $e : B / A_B \xrightarrow{\sim} D / C_D$ mapping $\img(A, B)$ onto $\img(C, D)$.
+\item A subgroup $H \le G$ defines a \emph{homogeneous single-chain} (HSC) inclusion, formalized as \leandecl{HSC}{83}, if $[H, G] = \{K \le G : H \le K\}$ is totally ordered by inclusion and $(A \le B) \sim (C \le D)$ holds for all $A, B, C, D \in [H, G]$ with $A \lessdot B$ and $C \lessdot D$ (where $A \lessdot B$ means $A < B$ with no subgroup $X$ satisfying $A < X < B$).
+\end{enumerate}
+\end{definition}
+
+In~\cite{MO160577} (see also~\cite{MO162643} for the single-intermediate case $r = 2$), Palcoux reported computer verification of~\eqref{eq:teruya} for $r = 2$ and small orders and indices, and asked whether every finite HSC group inclusion $H \le G$ satisfies $H g K = K g H$ for all $H < K < G$ and all $g \in G$.
+
+\subsection{Main results}
+We resolve this finite group-subgroup question affirmatively for all chain lengths $r \ge 0$ by establishing a strictly stronger global normal-core factorization. For $K \le G$, write $\core_G(K) = \bigcap_{g \in G} g K g^{-1}$ for the global normal core (\texttt{Subgroup.normalCore}).
+
+\begin{theorem}[Resolution of MathOverflow~160577, finite group case; \leandecl{mathoverflow\_160577}{5103}]\label{thm:main}
+Let $G$ be a finite group and $H \le G$ a homogeneous single-chain subgroup. For every intermediate subgroup $K$ with $H < K < G$ and every $g \in G$, one has $H g K = K g H$.
+\end{theorem}
+
+\begin{theorem}[Strong normal-core factorization; \leandecl{hsc\_sup\_normalCore\_eq}{5062}]\label{thm:sup}
+Let $G$ be a finite group and $H \le G$ an HSC subgroup. For every subgroup $K \le G$ with $H < K$,
+\[
+H \vee \core_G(K) = H \cdot \core_G(K) = K.
+\]
+\end{theorem}
+
+\begin{corollary}[Strict core monotonicity; \leandecl{hsc\_normalCore\_strictMono}{5076}]\label{cor:mono}
+Let $G$ be a finite group and $H \le G$ an HSC subgroup. Whenever $H \le K_1 < K_2 \le G$, one has $\core_G(K_1) < \core_G(K_2)$.
+\end{corollary}
+
+\begin{corollary}[Pairwise commutation; \leandecl{hsc\_pairwise\_double\_coset\_comm}{5087}]\label{cor:pair}
+Let $G$ be a finite group and $H \le G$ an HSC subgroup. For all $K_1, K_2 \in [H, G]$ and every $g \in G$, one has $K_1 g K_2 = K_2 g K_1$.
+\end{corollary}
+
+Thus every core-free finite HSC chain $H = K_0 \lessdot K_1 \lessdot \dots \lessdot K_r = G$ admits a strictly ascending normal chain $1 = \core_G(K_0) < \core_G(K_1) < \dots < \core_G(K_r) = G$ with $H \cdot \core_G(K_j) = K_j$ for all $1 \le j \le r$, even though for $r \ge 3$ the local cores $N_i = \core_{K_{i+1}}(K_i)$ need not be normal in $G$ (Proposition~\ref{prop:wreath}).
+
+\begin{remark}[Scope, length two, and independence of CFSG]\label{rem:scope}
+(1) By Teruya's criterion~\cite[Section~3, p.~476]{Teruya1998}, Theorem~\ref{thm:main} and Corollary~\ref{cor:pair} imply that every finite group-subgroup HSC subfactor $(\mathcal{R}^G \subset \mathcal{R}^H)$ (and every sub-interval of its intermediate lattice) is Dedekind. The general question in~\cite{MO160577} for irreducible finite-index HSC subfactors not arising from finite group-subgroup inclusions remains open.
+
+(2) For $r = 2$ ($H = K_0 \lessdot K_1 \lessdot K_2 = G$, separately posed in~\cite{MO162643}), $\core_{K_2}(K_1) = \core_G(K_1)$ is already global, so $|K_1| / |\core_G(K_1)| = |H| / |\core_{K_1}(H)|$ immediately rules out $\core_G(K_1) \le H$ (Section~\ref{subsec:mainproof}). For $r \ge 3$, $N_1 = \core_{K_2}(K_1)$ can strictly contain $\core_G(K_1)$, so the counting argument fails and minimal normal subgroups of $G$ enter essentially.
+
+(3) Our proof is completely independent of the Classification of Finite Simple Groups, the O'Nan--Scott theorem, and Burnside's $p^a q^b$ theorem, relying only on elementary subgroup theory and the fixed-point congruence for finite $p$-groups.
+\end{remark}
+
+\subsection{Proof overview}
+Write $H = K_0 \lessdot K_1 \lessdot \dots \lessdot K_r = G$, $N_i = \core_{K_{i+1}}(K_i)$, $P_i = K_{i+1} / N_i$, and $M_i = K_i / N_i \lessdot P_i$; each $(M_i, P_i)$ is isomorphic to a single finite primitive pair $(M_0, P_0)$ of index $d = [P_0 : M_0] \ge 2$~\cite[Chapter~4]{DixonMortimer1996}. We induct lexicographically on $(r, |G|)$. For $r \ge 3$, applying the induction hypothesis to $K_1 \le G$ and quotienting by $\core_G(H)$ reduces a minimal counterexample to $\core_G(H) = \core_G(K_1) = 1$ with $H \vee \core_G(K_m) = K_m$ for all $2 \le m \le r$. Choosing a minimal normal subgroup $L \trianglelefteq G$ inside $\core_G(K_2)$ gives $K_0 \vee L = K_1 \vee L = K_2$ and two exhaustive cases:
+\begin{itemize}
+\item \emph{Non-abelian $L$ (Section~\ref{sec:nonab}).} Splitting $L = A \times B$ with $A = L \cap N_1$ and $K_1 \cap L = A \times D$ ($|B| = d |D|$), we compare the projections of $A$ and $D$ in $P_0$ with that of $B$ in $P_1$ via homogeneity and Baer's dichotomy~\cite{Baer1957} to contradict $[K_2 : K_0] = d^2$.
+\item \emph{Abelian $L$ (Sections~\ref{sec:clifford}--\ref{sec:ab}).} Here $L$ is an elementary abelian $p$-group and every link $(M_i, P_i)$ is affine primitive with unique minimal normal subgroup $V_i$ of order $p^a$ and $C_{P_i}(V_i) = V_i$, while no $K_2$-simple $S \le L$ can lie outside $L_1 = K_1 \cap L$. Setting $C_1 = \{k \in K_2 : [k, L] \le L_1\}$ (of index $|M_1|$ in $K_2$), an outer induction on $r - s$ ($2 \le s \le r$) either extends a centralizing normal supplement $E_0$ across $R_s = \core_G(K_s)$ when $R_s$ centralizes $L$, or applies a well-founded Clifford--Mackey descent~\cite{Clifford1937} with $p$-torsion central-extension splitting to $C_s = C_1 \vee E_0$ and $R_s$, producing a forbidden $K_2$-simple $S \le L$ with $S \not\le L_1$.
+\end{itemize}
+
+\section{Chain Structure, Quotient Stability, and Primitive Pairs}\label{sec:prelim}
+
+Subgroups of $G$ are written multiplicatively, with join $A \vee B = \langle A \cup B \rangle$ and commutator $[x, y] = x y x^{-1} y^{-1}$. We write $\NormBy(A, B)$ (\leandecl{NormBy}{90}) when $a b a^{-1} \in B$ for all $a \in A$ and $b \in B$, and track commutativity and conjugation via \leandecl{IsAbSub}{94} and \leandecl{conjSub}{98}. When $\NormBy(A, B)$ holds, $A \vee B = A B = B A$ (\leandecl{mem\_sup\_of\_normBy}{186}, \leandecl{mem\_sup\_of\_normBy\_rev}{211}), the modular law $(A \vee B) \cap C = A \vee (B \cap C)$ holds for all $C \ge A$ (\leandecl{modular\_sup\_inf}{223}), and for finite $G$ one has $|A \vee B| \cdot |A \cap B| = |A| \cdot |B|$ (\leandecl{card\_sup\_mul\_card\_inf}{236}).
+
+\begin{lemma}[Double-coset lemma; \leandecl{double\_coset\_comm\_of\_sup\_normal}{284}]\label{lem:dc}
+If $H, K \le G$ and $N \trianglelefteq G$ satisfy $H \vee N = K$, then $H g K = K g H$ for all $g \in G$.
+\end{lemma}
+
+\begin{proof}
+Here $K = H N = N H$. If $x = h g (n h') \in H g K$ ($h, h' \in H$, $n \in N$), then $g n g^{-1} \in N$, so $x = (h g n g^{-1}) g h' \in K g H$. Symmetrically, if $x = (h' n) g h \in K g H$, then $g^{-1} n g \in N$ and $x = h' g (g^{-1} n g h) \in H g K$.
+\end{proof}
+
+\begin{lemma}[Upward and quotient stability; \leandecl{HSC.of\_le}{318}, \leandecl{incEquiv\_quotient}{325}, \leandecl{HSC.quotient}{420}]\label{lem:stab}
+Let $G$ be a group and $H \le G$ an HSC subgroup.
+\begin{enumerate}
+\item For every subgroup $K$ with $H \le K \le G$, the inclusion $K \le G$ is HSC.
+\item Let $N \trianglelefteq G$ satisfy $N \le H$, with quotient map $\pi : G \to G / N$. For any $N \le A \le B \le G$, one has $(\pi(A) \le \pi(B)) \sim (A \le B)$, and hence $\pi(H) \le G / N$ is HSC.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) is immediate from $[K, G] \subseteq [H, G]$. For~(2), set $\bar{A} = \pi(A)$ and $\bar{B} = \pi(B)$, with projections $q_1 : B \to B / A_B$ and $q_2 : \bar{B} \to \bar{B} / \bar{A}_{\bar{B}}$. Because $\ker \pi = N \le A$ and $\pi|_B : B \to \bar{B}$ is surjective, $\pi(y) \pi(b) \pi(y)^{-1} \in \bar{A}$ holds for all $y \in B$ if and only if $y b y^{-1} \in A$ holds for all $y \in B$, so $\pi(b) \in \bar{A}_{\bar{B}}$ if and only if $b \in A_B$. Thus $q_2 \circ \pi|_B$ is surjective with kernel $A_B$ and induces $e : B / A_B \xrightarrow{\sim} \bar{B} / \bar{A}_{\bar{B}}$ sending $\img(A, B)$ onto $\img(\bar{A}, \bar{B})$. The lattice correspondence between $[H, G]$ and $[\pi(H), G / N]$ preserves chains and coverings, so transitivity of $\sim$ implies $\pi(H) \le G / N$ is HSC.
+\end{proof}
+
+\begin{lemma}[Chain enumeration and link reduction; \leandecl{enumerate\_chain}{495}, \leandecl{img\_covBy\_and\_core\_bot}{592}]\label{lem:enum}
+Let $G$ be a finite group and $H \le G$.
+\begin{enumerate}
+\item If $[H, G]$ is a chain, there exist $r \in \N$ and a strictly increasing bijection $K : \{0, \dots, r\} \to [H, G]$ with $K_0 = H$, $K_r = G$, and $K_i \lessdot K_{i+1}$ for all $0 \le i < r$.
+\item For every covering pair $A \lessdot B$ in $G$, the reduced pair $M = \img(A, B)$ in $P = B / A_B$ satisfies $M \lessdot P$, $\core_P(M) = 1$, $[P : M] = [B : A] \ge 2$, and $|M| \cdot [P : M] = |P|$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Since $G$ is finite, $[H, G]$ is a finite nonempty total order; setting $r = |[H, G]| - 1$ and taking its unique order isomorphism from $\{0, \dots, r\}$ yields $K_0 = H$, $K_r = G$, and $K_i \lessdot K_{i+1}$.
+
+(2) Let $q : B \to P$ be the quotient map. Because $A_B \le A$, we have $q^{-1}(M) = A$, giving $M \lessdot P$ and $[P : M] = [B : A] \ge 2$ by surjectivity of $q$, and $|M| \cdot [P : M] = |P|$ by Lagrange's theorem. Any $q(b) \in \core_P(M)$ satisfies $y b y^{-1} \in q^{-1}(M) = A$ for all $y \in B$, so $b \in A_B$ and $q(b) = 1$.
+\end{proof}
+
+We call $(M, P)$ a \emph{finite primitive pair} (\leandecl{IsPrimPair}{664}) when $P$ is finite, $M \lessdot P$, and $\core_P(M) = 1$~\cite[Section~1.5]{DixonMortimer1996}. Primitive pairs transport along isomorphisms (\leandecl{IsPrimPair.of\_mulEquiv}{674}), and every $1 \ne X \trianglelefteq P$ satisfies $M \vee X = P$ (\leandecl{IsPrimPair.sup\_eq\_top}{667}). For $X \le P$, write $C_P(X) = \{g \in P : g x g^{-1} = x \text{ for all } x \in X\}$ (\leandecl{centSub}{712}), which is normal in $P$ whenever $X \trianglelefteq P$ (\leandecl{centSub\_normal}{721}).
+
+\begin{lemma}[Centralizer regularity; \leandecl{IsPrimPair.inf\_eq\_bot\_and\_card\_of\_cent}{732}]\label{lem:cent}
+Let $(M, P)$ be a finite primitive pair and $X, Y \trianglelefteq P$ with $Y \ne 1$ and $X \le C_P(Y)$. Then $X \cap M = 1$; if also $X \ne 1$, then $M \vee X = P$ and $|X| = [P : M]$.
+\end{lemma}
+
+\begin{proof}
+Both $M$ and $Y$ normalize $X \cap M$, so $X \cap M \trianglelefteq M \vee Y = P$, whence $X \cap M \le \core_P(M) = 1$. If $X \ne 1$, then $M \vee X = P$ and $|M| \cdot |X| = |P| \cdot |M \cap X| = |M| \cdot [P : M]$, giving $|X| = [P : M]$.
+\end{proof}
+
+\begin{proposition}[Affine primitive pairs; \leandecl{IsPrimPair.affine\_structure}{763}]\label{prop:affine}
+Let $(M, P)$ be a finite primitive pair with a nontrivial abelian normal subgroup $V \trianglelefteq P$. Then:
+\begin{enumerate}
+\item $V \cap M = 1$, $M \vee V = P$, $|V| = [P : M]$, and $C_P(V) = V$;
+\item every nontrivial $Y \trianglelefteq P$ satisfies $V \le Y$, so $V$ is the unique minimal normal subgroup of $P$;
+\item $V$ is $M$-simple: every $M$-normalized subgroup $W \le V$ satisfies $W = 1$ or $W = V$;
+\item there exist a prime $p$ and $a \ge 1$ such that $v^p = 1$ for all $v \in V$ and $|V| = p^a$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Since $V \le C_P(V)$, Lemma~\ref{lem:cent} applied to $X = V$ and then to $X = C_P(V)$ gives~(1). For~(3), any $M$-normalized $W \le V$ is also normalized by the abelian group $V$, hence normal in $M \vee V = P$; if $W \ne 1$, Lemma~\ref{lem:cent} yields $|W| = [P : M] = |V|$ and $W = V$. For~(2), if $1 \ne Y \trianglelefteq P$, then $V \cap Y$ equals $V$ or $1$ by~(3); the latter gives $[Y, V] \le V \cap Y = 1$, so $Y \le C_P(V) = V$ and $Y = 1$, impossible. For~(4), pick a prime $p \mid |V|$; by Cauchy's theorem $W = \{v \in V : v^p = 1\}$ is a nontrivial $M$-normalized subgroup of $V$, so $W = V$ by~(3) and $|V| = p^a$ with $a \ge 1$ (\leandecl{exists\_card\_prime\_pow}{163}).
+\end{proof}
+
+\begin{proposition}[Baer's dichotomy~\cite{Baer1957}; \leandecl{IsPrimPair.of\_disjoint\_normals}{860}]\label{prop:baer}
+Let $(M, P)$ be a finite primitive pair containing nontrivial normal subgroups $A_1, A_2 \trianglelefteq P$ with $A_1 \cap A_2 = 1$. Every minimal normal subgroup $X \trianglelefteq P$ satisfies $X \cap M = 1$ and $|X| = [P : M]$.
+\end{proposition}
+
+\begin{proof}
+If $X \cap A_1 = 1$, then $[X, A_1] \le X \cap A_1 = 1$, so $X \le C_P(A_1)$; otherwise $X \le A_1$ by minimality, giving $X \cap A_2 \le A_1 \cap A_2 = 1$ and $X \le C_P(A_2)$. In either case Lemma~\ref{lem:cent} applies.
+\end{proof}
+
+\section{Non-Abelian Minimal Normal Subgroups Without CFSG}\label{sec:nonab}
+
+Following~\cite[Section~1.6]{Schmidt1994} and~\cite[Theorem~4.3A]{DixonMortimer1996}, call a subgroup $L$ of a finite group $G$ \emph{semisimple non-abelian} (\leandecl{IsSemisimpleNonAb}{888}) if every $L$-normalized $A \le L$ admits an $L$-normalized complement $B \le L$ with $A \cap B = 1$ and $A \vee B = L$, and no nontrivial $L$-normalized subgroup of $L$ is abelian.
+
+\begin{lemma}[Semisimple non-abelian subgroups]\label{lem:ss}
+Let $G$ be a finite group.
+\begin{enumerate}
+\item (\leandecl{IsSemisimpleNonAb.sub}{895}.) If $L \le G$ is semisimple non-abelian and $B \le L$ is $L$-normalized, then $B$ is semisimple non-abelian, and $D \le B$ is $B$-normalized if and only if $D$ is $L$-normalized.
+\item (\leandecl{isSemisimpleNonAb\_of\_minNormal}{963}.) Every finite non-abelian minimal normal subgroup $L \trianglelefteq G$ is semisimple non-abelian.
+\item (\leandecl{IsSemisimpleNonAb.map\_of\_ker\_disj}{1163}.) For any homomorphism $f : G \to Q$ of finite groups and any semisimple non-abelian $B \le G$, the image $f(B)$ is semisimple non-abelian (isomorphic to $B$ whenever $B \cap \ker f = 1$).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Let $A \le L$ be an $L$-normalized complement to $B$; since $[A, B] \le A \cap B = 1$, $A$ centralizes every $D \le B$, so $\NormBy(B, D)$ implies $\NormBy(L, D)$. If $C \le L$ is an $L$-normalized complement to $D$, then $E = B \cap C$ is $B$-normalized with $D \cap E = 1$ and $D \vee E = (D \vee C) \cap B = B$. No nontrivial $B$-normalized subgroup of $B$ is abelian since it would also be $L$-normalized.
+
+(2) Choose a minimal nontrivial $L$-normalized subgroup $S \le L$. Each $S_g = g S g^{-1}$ ($g \in G$) is again minimal nontrivial $L$-normalized, and $\bigvee_{g \in G} S_g = L$ by minimal normality of $L$. Given an $L$-normalized $A \le L$, pick an $L$-normalized $B \le L$ maximal with $A \cap B = 1$. If $A \vee B < L$, some $S_g \not\le A \vee B$, giving $S_g \cap (A \vee B) = 1$ and $[S_g, A \vee B] = 1$; then $B' = B S_g > B$ is $L$-normalized with $A \cap B' = 1$ (if $a = b s$, then $s = b^{-1} a \in S_g \cap (A \vee B) = 1$ and $a = b \in A \cap B = 1$), contradicting maximality. If $1 \ne U \le L$ were abelian and $L$-normalized with complement $C$, then $[U, C] = 1$, so $1 \ne U \le Z(L) \trianglelefteq G$, forcing $Z(L) = L$ and contradicting non-abelianness of $L$.
+
+(3) When $B \cap \ker f = 1$, $f$ induces $B \xrightarrow{\sim} f(B)$. In general, take a $B$-normalized complement $B' \le B$ to $B \cap \ker f$; then $B'$ is semisimple non-abelian by~(1), $B' \cap \ker f = 1$, and $f(B') = f(B)$.
+\end{proof}
+
+For $A \le B \le G$, write $q_{A, B} : B \to B / A_B$ (\leandecl{quotHomOf}{1239}) and identify $A_B$ with $\core_B(A) \le A$ in $G$ (\leandecl{coreInG}{1242}, \leandecl{mem\_coreInG}{1245}, \leandecl{coreInG\_le}{1253}, \leandecl{normBy\_coreInG}{1259}); any $B$-normalized subgroup projects to a normal subgroup of $B / A_B$ (\leandecl{push\_normal\_in\_quot}{1266}).
+
+\begin{theorem}[Non-abelian exclusion; \leandecl{case\_nonabelian}{1278}]\label{thm:nonab}
+Let $G$ be a finite group, $H \le G$ an HSC subgroup, and $H \le K_0 \lessdot K_1 \lessdot K_2 \le G$. No non-abelian minimal normal subgroup $L \trianglelefteq G$ satisfies $L \le K_2$ and $K_0 \vee L = K_2$.
+\end{theorem}
+
+\begin{proof}
+Suppose such an $L$ exists; $L$ is semisimple non-abelian by Lemma~\ref{lem:ss}(2). Put $N_0 = \core_{K_1}(K_0)$, $N_1 = \core_{K_2}(K_1)$, $P_0 = K_1 / N_0$, $M_0 = K_0 / N_0$, $P_1 = K_2 / N_1$, and $M_1 = K_1 / N_1$, with projections $q_0 : K_1 \to P_0$ and $q_1 : K_2 \to P_1$. By Lemma~\ref{lem:enum}(2) and HSC homogeneity, $(M_0, P_0)$ and $(M_1, P_1)$ are finite primitive pairs linked by an isomorphism $e_{01} : P_0 \xrightarrow{\sim} P_1$ with $e_{01}(M_0) = M_1$. Set $d = [K_1 : K_0] = [K_2 : K_1] \ge 2$, so $[K_2 : K_0] = d^2$, and note $K_1 \vee L = K_2$ and $L \not\le K_1$.
+
+Let $A = L \cap N_1$ and $L_1 = L \cap K_1$. Then $A$ is $K_2$-normalized and has a unique $L$-normalized complement $B \le L$: indeed $B = C_L(A)$, because $[A, B] = 1$ and $Z(A) = 1$ by Lemma~\ref{lem:ss}(1). Thus $B$ is $K_2$-normalized (hence $K_1$- and $K_0$-normalized), semisimple non-abelian, and satisfies $B \not\le K_1$ (as $A \le K_1$ and $A \vee B = L \not\le K_1$). Put $D = K_1 \cap B$; it is $K_1$-normalized with $L_1 = A \times D$. Since $B \cap N_1 = B \cap A = 1$, $q_1$ maps $B$ isomorphically onto a nontrivial semisimple non-abelian normal subgroup $\bar{B} = q_1(B) \trianglelefteq P_1$ with $\bar{B} \cap M_1 = q_1(D)$, and $M_1 \vee \bar{B} = P_1$ gives $|B| = |\bar{B}| = d |D|$.
+
+For any $K_0$-normalized $B_1 \le K_2$ with $B_1 \not\le K_1$, the chain hypothesis forces $K_0 \vee B_1 = K_2$, so $|B_1| = [K_2 : K_0] |K_0 \cap B_1| = d^2 |K_0 \cap B_1|$. In particular, no $1 \ne X \trianglelefteq P_1$ inside $\bar{B}$ can satisfy $X \cap M_1 = 1$ and $|X| = d$, as $B_1 = B \cap q_1^{-1}(X)$ would be $K_2$-normalized with $|B_1| = d$ and $B_1 \cap K_1 = 1$, giving $d = d^2$.
+
+If $D \le N_0$, then $K_0 \cap B = K_1 \cap B = D$ and $|B| = d |D| < d^2 |D| = d^2 |K_0 \cap B|$, contradicting the criterion for $B_1 = B$. Assume therefore that $D \not\le N_0$, so $Y_2 = q_0(D)$ is a nontrivial normal subgroup of $P_0$, and pick a minimal normal subgroup $X_1 \trianglelefteq P_1$ with $X_1 \le \bar{B}$. By Proposition~\ref{prop:baer} and the criterion above, $P_1$ (and hence $P_0 \cong P_1$) admits no two disjoint nontrivial normal subgroups. If $A \not\le N_0$, then $Y_1 = q_0(A)$ is a nontrivial normal subgroup of $P_0$, semisimple non-abelian by Lemma~\ref{lem:ss}(1,3), and $[A, D] = 1$ implies $Y_1 \cap Y_2$ is an abelian normal subgroup of $Y_1$, forcing $Y_1 \cap Y_2 = 1$, a contradiction. Thus $A \le N_0$. Since $1 \ne e_{01}(Y_2) \trianglelefteq P_1$, non-disjointness and minimality of $X_1$ give $X_1 \le e_{01}(Y_2)$, so $|X_1| \le |Y_2| \le |D| < d |D| = |\bar{B}|$. Then the unique $\bar{B}$-normalized complement $X_2 = C_{\bar{B}}(X_1)$ to $X_1$ in $\bar{B}$ is nontrivial and normal in $P_1$ with $X_1 \cap X_2 = 1$, a final contradiction.
+\end{proof}
+
+\section{Clifford Theory, \texorpdfstring{$p$}{p}-Group Fixed Points, and Central Extensions}\label{sec:clifford}
+
+To treat abelian minimal normal subgroups without external module machinery, we work directly with abelian subgroups $S \le G$ under conjugation by $N \le G$.
+
+\begin{definition}[Simple subgroups, isotypic components, and stabilizers]\label{def:irr}
+For $N, V, W, S, T \le G$:
+\begin{enumerate}
+\item $V$ is \emph{$N$-simple} (\leandecl{IrrSub}{1678}) if $V \ne 1$, $\NormBy(N, V)$, and every $N$-normalized $1 \ne U \le V$ equals $V$.
+\item $V$ and $W$ are \emph{$N$-isomorphic}, $\IrrIso(N, V, W)$ (\leandecl{IrrIso}{1682}), if both are $N$-simple and some isomorphism $e : V \xrightarrow{\sim} W$ satisfies $e(n v n^{-1}) = n e(v) n^{-1}$ for all $n \in N$, $v \in V$; this is an equivalence relation (\leandecl{IrrIso.refl}{1686}, \leandecl{IrrIso.symm}{1690}, \leandecl{IrrIso.trans}{1702}) preserved by conjugation normalizing $N$ (\leandecl{IrrSub.conj}{1729}, \leandecl{IrrIso.conj}{1743}).
+\item The \emph{$N$-isotypic component} of $V$ in $S$ is $\isoComp(N, S, V) = \bigvee \{X \le S : \IrrIso(N, V, X)\}$ (\leandecl{isoComp}{2080}), and the \emph{stabilizer} of $B$ in $T$ is $\stabSub(T, B) = \{t \in T : t B t^{-1} = B\}$ (\leandecl{stabSub}{2084}).
+\end{enumerate}
+\end{definition}
+
+When $G$ is finite, every nontrivial $N$-normalized subgroup contains an $N$-simple subgroup (\leandecl{IrrSub.exists\_le}{1790}), an $N$-simple $V$ not contained in an $N$-normalized $U$ satisfies $V \cap U = 1$ (\leandecl{IrrSub.inf\_eq\_bot\_of\_not\_le}{1783}), and any $1 \ne U \le B$ inside a $T$-simple $B$ satisfies $\bigvee_{t \in T} t U t^{-1} = B$ (\leandecl{normBy\_iSup\textsubscript{2}}{1798}, \leandecl{normBy\_orbit}{1808}, \leandecl{le\_orbit\_self}{1820}, \leandecl{orbit\_eq\_of\_irr}{1826}).
+
+\begin{lemma}[Clifford commutator criterion; \leandecl{semisimple\_complement}{1838}, \leandecl{clifford\_comm\_mem}{1885}]\label{lem:comm}
+Let $G$ be finite and let $M, C, V, W \le G$ satisfy: $V$ is abelian and $M$-simple, $C \le M$ is $M$-normalized and does not centralize $V$, and $W \le V$ is $C$-normalized.
+\begin{enumerate}
+\item Every $C$-normalized $W_0 \le V$ has a $C$-normalized complement $U \le V$ ($W_0 \cap U = 1$, $W_0 \vee U = V$).
+\item Every $v \in V$ satisfying $[c, v] \in W$ for all $c \in C$ belongs to $W$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Pick a $C$-simple $S \le V$; each $m S m^{-1}$ ($m \in M$) is $C$-simple and $\bigvee_{m \in M} m S m^{-1} = V$. A $C$-normalized $U \le V$ maximal with $W_0 \cap U = 1$ must satisfy $W_0 \vee U = V$, else some $m S m^{-1}$ intersects $W_0 \vee U$ trivially and enlarges $U$.
+
+(2) Choose a $C$-normalized complement $U$ to $W$ and write $v = w u$ ($w \in W$, $u \in U$). Since $V$ is abelian, $[c, u] = [c, w]^{-1} [c, v] \in W \cap U = 1$ for all $c \in C$, so $u \in V^C$. As $V^C < V$ is $M$-normalized and $V$ is $M$-simple, $V^C = 1$, giving $u = 1$ and $v = w \in W$.
+\end{proof}
+
+\begin{lemma}[Clifford--Mackey descent~\cite{Clifford1937}]\label{lem:cm}
+Let $G$ be a finite group, $S \le G$ abelian, and $N \le G$.
+\begin{enumerate}
+\item (\leandecl{exists\_irrIso\_of\_le\_join}{1966}.) If $(F_i)_{i \in I}$ are $N$-simple subgroups of $S$ and $W \le \bigvee_{i \in I} F_i$ is $N$-simple, then $\IrrIso(N, W, F_i)$ holds for some $i \in I$.
+\item (\leandecl{isoComp\_inf\_other\_eq\_bot}{2139} and \leandecl{isoComp\_stab\_irr}{2188}.) Let $B \le G$ be abelian and $T$-simple, with $\NormBy(T, N)$, and let $U \le B$ be $N$-simple. Set $B_U = \isoComp(N, B, U)$ and $T_U = \stabSub(T, B_U)$ (see \leandecl{isoComp\_le}{2090}, \leandecl{le\_isoComp}{2094}, \leandecl{normBy\_isoComp}{2098}, \leandecl{isoComp\_eq\_of\_irrIso}{2102}, and \leandecl{conjSub\_isoComp}{2111}). Then $B_U \cap J_{\ne} = 1$ for $J_{\ne} = \bigvee_{t \in T \setminus T_U} t B_U t^{-1}$, and $B_U$ is $T_U$-simple.
+\item (\leandecl{mackey\_orbit\_irr}{2221}.) Under~(2), let $N \le H \le T$. If $S_2 \le B_U$ is $(H \cap T_U)$-simple, then $S_1 = \bigvee_{h \in H} h S_2 h^{-1}$ is $H$-simple.
+\item (\leandecl{irrSub\_of\_sup\_fix}{2301}.) If $\NormBy(H, E)$ and $E$ centralizes an $(H \vee E)$-simple $S \le G$, then $S$ is $H$-simple.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Pick an $N$-normalized $E \le \bigvee_i F_i$ maximal with $W \cap E = 1$. Since $W \ne 1$, some $F_i \not\le E$, so $F_i \cap E = 1$ and $W \le E \vee F_i = E \times F_i$ by maximality; the second projection restricts to an $N$-equivariant isomorphism $W \xrightarrow{\sim} F_i$.
+
+(2) The join $J_{\ne}$ is generated by $N$-simple subgroups not $N$-isomorphic to $U$, so any $N$-simple $W \le B_U \cap J_{\ne}$ contradicts~(1); hence $B_U \cap J_{\ne} = 1$. If $1 \ne W \le B_U$ is $T_U$-normalized, writing $B = \bigvee_{t \in T} t W t^{-1} = W \vee W_{\ne}$ with $W_{\ne} \le J_{\ne}$ yields $B_U = W \vee (W_{\ne} \cap B_U) = W$ by modularity.
+
+(3) Plainly $S_1 \ne 1$ is $H$-normalized. Let $1 \ne W \le S_1$ be $H$-normalized and pick an $N$-simple $Y \le W$. Since each $h S_2 h^{-1} \le h B_U h^{-1}$ is a join of copies of $h U h^{-1}$, part~(1) gives $h_0 \in H$ with $\IrrIso(N, Y, h_0 U h_0^{-1})$, so $1 \ne h_0^{-1} Y h_0 \le W \cap B_U$. Splitting $S_1 = S_2 \vee \bigvee_{h \in H \setminus T_U} h S_2 h^{-1}$ and using~(2) gives $S_1 \cap B_U = S_2$. Thus $1 \ne W \cap B_U \le S_2$ is $(H \cap T_U)$-normalized, forcing $W \cap B_U = S_2$ and $S_1 \le W \le S_1$.
+
+(4) Any $H$-normalized $1 \ne W \le S$ is also normalized by $E$, hence by $H \vee E$, so $W = S$.
+\end{proof}
+
+\begin{lemma}[Fixed points and joins of $p$-extensions; \leandecl{pgroup\_conj\_fixed\_ne\_bot}{2312}, \leandecl{pgroup\_fix\_all\_of\_irr}{2386}, \leandecl{card\_iSup\textsubscript{2}\_ppow}{2411}, \leandecl{noNormalPSub\_cent\_of\_irr}{2490}]\label{lem:pfix}
+Let $G$ be a finite group and $p$ a prime.
+\begin{enumerate}
+\item If $Q \le R \le G$ satisfy $\NormBy(R, Q)$ and $|R| = p^b |Q|$ ($b \in \N$), and $1 \ne B \le G$ has exponent $p$ with $\NormBy(R, B)$ and $[Q, B] = 1$, then $B^R \ne 1$.
+\item If moreover $B$ is $T$-simple and $T$ normalizes $Q$ and $R$, then $[R, B] = 1$. Hence for any $T$-normalized $R$ normalizing $B$, the centralizer $Q = C_R(B)$ has no strictly larger $R$-normalized $P_1 \le R$ with $|P_1| = p^b |Q|$ (\leandecl{NoNormalPSub}{2484}).
+\item If $(F_i)_{i \in I}$ is a nonempty family of $Z$-normalized subgroups with $D \le F_i \le Z$ and $|F_i| = p^{b_i} |D|$, then $O = \bigvee_{i \in I} F_i$ satisfies $|O| = p^b |D|$ for some $b \in \N$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) The $p$-group $R / Q$ acts by conjugation on $B$ of order $p^c$ ($c \ge 1$), so $|B^R| \equiv |B| \equiv 0 \pmod p$ and $|B^R| \ge p > 1$. For~(2), $1 \ne B^R \le B$ is $T$-normalized, giving $B^R = B$; for $Q = C_R(B)$ and $P_1$, applying~(1) to every $R$-simple conjugate $t U t^{-1} \le B$ yields $(t U t^{-1})^{P_1} = t U t^{-1}$, so $P_1$ centralizes $B = \bigvee_{t \in T} t U t^{-1}$ and $P_1 = Q$. For~(3), adjoining any $F_i \not\le U$ to a $Z$-normalized $U$ with $|U| = p^{b_U} |D|$ multiplies $|U|$ by $[F_i : U \cap F_i]$, which divides $[F_i : D] = p^{b_i}$.
+\end{proof}
+
+\begin{lemma}[Central-extension $p$-torsion splitting; \leandecl{central\_ext\_ptorsion}{2537}, \leandecl{no\_ptorsion\_of\_noNormalPSub}{3111}]\label{lem:centext}
+Let $G$ be a finite group, $p$ a prime, and $Q \le Z_0 \le A \le G$ with $\NormBy(A, Q)$ and $\NormBy(A, Z_0)$. Assume that $Z_0 / Q$ has trivial $p$-torsion (automatic if $Z_0 \le Z \cap R$ with $[Z, R] \le Q$, $\NormBy(R, Q)$, $\NormBy(R, Z \cap R)$, and no nontrivial normal $p$-subgroup in $R / Q$), that $[Z_0, A] \le Q$, and that $x^p \in Z_0$ and $[x, y] \in Z_0$ for all $x, y \in A$. Then $S_p = \{x \in A : x^p \in Q\}$ is a subgroup of $A$ satisfying $Q \le S_p \le A$, $Z_0 \vee S_p = A$, and $|S_p| = p^b |Q|$ for some $b \in \N$.
+\end{lemma}
+
+\begin{proof}
+In $\bar{A} = A / Q$ with central subgroup $\bar{Z} = Z_0 / Q$, any $u, v \in \bar{A}$ have $c = [u, v] \in \bar{Z}$ and $v^p \in \bar{Z}$, so $c^p v^p = (c v)^p = u v^p u^{-1} = v^p$, whence $c^p = 1$ and $c = 1$ by trivial $p$-torsion. Thus $\bar{A}$ is abelian, so $\varphi(u) = u^p$ is an endomorphism of $\bar{A}$ whose kernel pulls back to an exponent-$p$ extension $S_p$ of $Q$ (of order $p^b |Q|$). Since $\varphi|_{\bar{Z}} : \bar{Z} \to \bar{Z}$ is injective on the finite group $\bar{Z}$, it is surjective: for every $u \in \bar{A}$ there exists $z \in \bar{Z}$ with $z^p = u^p$, giving $z^{-1} u \in \ker \varphi$ and $\bar{A} = \bar{Z} \cdot \ker \varphi$, so $Z_0 \vee S_p = A$. Under the criterion on $Z_R = Z \cap R$, $Z_R / Q$ is abelian, so $\{z \in Z_R : z^p \in Q\}$ is $R$-normalized of $p$-power index over $Q$ and must equal $Q$.
+\end{proof}
+
+\begin{lemma}[Elementary abelian minimal normal criterion; \leandecl{minNormal\_elem\_ab\_of\_quot}{2707}]\label{lem:elemab}
+Let $A \trianglelefteq H$ be a minimal normal subgroup of a finite group $H$ and $\psi : A \to R$ a surjection onto a finite group $R$ possessing a nontrivial abelian normal subgroup $U \trianglelefteq R$ of exponent $p$ ($p$ prime). Then $A$ is abelian of exponent $p$, with $|A| = p^b$ for some $b \in \N$.
+\end{lemma}
+
+\begin{proof}
+Were $A$ non-abelian, $A$ and hence $R = \psi(A)$ would be semisimple non-abelian by Lemma~\ref{lem:ss}(2,3), contradicting $1 \ne U \trianglelefteq R$. Thus $A$ is abelian; since $p \mid |U| \mid |R| \mid |A|$, Cauchy's theorem gives $1 \ne \{a \in A : a^p = 1\} \trianglelefteq H$, which equals $A$ by minimal normality.
+\end{proof}
+
+\section{Abelian Minimal Normal Subgroups}\label{sec:ab}
+
+We first prove the affine-link projection and Clifford--Mackey enlargement lemmas governing the inner descent, and then rule out abelian minimal normal subgroups for all $r \ge 3$.
+
+\begin{lemma}[Affine-link projection; \leandecl{minNormal\_elem\_ab\_of\_affine\_link}{3169}]\label{lem:link}
+Let $G$ be finite, $p$ prime, $K_i \le K_{i+1} \le G$, and $C_s, Z, Z_C \le G$ with $C_s \le Z$, $Z_C \le Z$, and $\NormBy(Z, Z_C)$. Write $q_i : K_{i+1} \to P_i = K_{i+1} / \core_{K_{i+1}}(K_i)$ and $M_i = \img(K_i, K_{i+1})$. Assume:
+\begin{enumerate}
+\item $V_i \trianglelefteq P_i$ is nontrivial, abelian of exponent $p$, and $M_i$-simple, with $V_i \cap M_i = 1$ and $M_i \vee V_i = P_i$;
+\item $\bar{C} = q_i(C_s \cap K_{i+1}) \le M_i$ is $M_i$-normalized and does not centralize $V_i$;
+\item $\bar{A} = A / Z_C$ is a minimal normal subgroup of $Z / Z_C$ with $A \not\le (Z \cap K_i) \vee Z_C$ and $A \le (Z \cap K_{i+1}) \vee Z_C$.
+\end{enumerate}
+Then $\bar{A}$ is an elementary abelian $p$-group (abelian of exponent $p$, with $|\bar{A}| = p^b$ for some $b \in \N$).
+\end{lemma}
+
+\begin{proof}
+By modularity, $A = (A \cap K_{i+1}) \vee Z_C$. Setting $A_{\img} = q_i(A \cap K_{i+1})$ and $Z_{C,\img} = q_i(Z_C \cap K_{i+1}) \trianglelefteq A_{\img}$, the assignment $x z \mapsto q_i(x) Z_{C,\img}$ ($x \in A \cap K_{i+1}$, $z \in Z_C$) is well defined and descends to a surjection $\psi : \bar{A} \to R_{\mathrm{q}} := A_{\img} / Z_{C,\img}$. If the image of $A_{\img} \cap V_i$ in $R_{\mathrm{q}}$ is nontrivial, Lemma~\ref{lem:elemab} applies directly.
+
+Assume therefore that $A_{\img} \cap V_i \le W_0 := Z_{C,\img} \cap V_i$. Let $\bar{Z} = q_i(Z \cap K_{i+1})$ and $V_Z = \bar{Z} \cap V_i$. Every $u \in \bar{Z}$ factors uniquely as $u = v m$ with $v \in V_Z$ and $m \in M_i$: writing $u = v m$ ($v \in V_i$, $m \in M_i$), for all $c \in \bar{C}$ we have $m^{-1} c m \in \bar{C} \le \bar{Z}$ and $[v, c] = (u m^{-1} c m u^{-1}) c^{-1} \in \bar{Z}$, so $[c, v] \in V_Z$ and $v \in V_Z$ by Lemma~\ref{lem:comm}(2). For any $v m \in A_{\img}$ and $w \in V_Z$, commutativity of $V_i$ and $\NormBy(\bar{Z}, A_{\img})$ give $[m, w] = [v m, w] \in A_{\img} \cap V_i \le W_0$. Hence $V_{ZZ} = \{v \in V_Z : v m \in Z_{C,\img} \text{ for some } m \in M_i\}$ is a subgroup of $V_Z$ containing $W_0$ (for $v_1 m_1, v_2 m_2 \in Z_{C,\img}$, $[m_1, v_2]^{-1} v_1 m_1 v_2 m_2 = (v_1 v_2)(m_1 m_2) \in Z_{C,\img}$), and $\theta : A_{\img} \to V_Z / V_{ZZ}$, $v m \mapsto v V_{ZZ}$, is a homomorphism killing $Z_{C,\img}$, inducing $\bar{\theta} : R_{\mathrm{q}} \to V_Z / V_{ZZ}$. Picking $a_0 \in A \cap K_{i+1}$ outside $(Z \cap K_i) \vee Z_C$, we must have $\theta(q_i(a_0)) \ne 1$: otherwise $q_i(a_0) = v_0 m_0$ with $v_0 m_z = q_i(z_0)$ ($z_0 \in Z_C \cap K_{i+1}$, $m_z \in M_i$), so $q_i(z_0^{-1} a_0) = m_z^{-1} m_0 \in M_i$, forcing $z_0^{-1} a_0 \in Z \cap K_i$ and $a_0 \in (Z \cap K_i) \vee Z_C$. Thus $\bar{\theta} \circ \psi$ has a nontrivial abelian exponent-$p$ image, and Lemma~\ref{lem:elemab} yields the claim.
+\end{proof}
+
+\begin{lemma}[Clifford--Mackey enlargement; \leandecl{clifford\_enlarge\_step}{2901}]\label{lem:enlarge}
+Let $G$ be finite with $L, L_1, K_s, C_s, B, T, E, R, R' \le G$. Set $H_0 = (T \cap K_s) \vee E$, $M_G = |G| + 1$, and $\mu(B, H_0, R) = |B| M_G^2 + (M_G - |H_0|) M_G + (M_G - |R|)$. Assume $\NormBy(K_s, C_s)$, $\NormBy(K_s, L_1)$, $[C_s, L] \le L_1$, $B \le L$, $B \not\le L_1$, $B$ is abelian and $T$-simple, $C_s \le T$, $E \le T$, $\NormBy(T, E)$, $[E, B] = 1$, $R' \le H_0$, $\NormBy(T, R')$, and $R < R'$. There exist $B' \le B$ and $T' \le T$ with $B' \not\le L_1$, $B'$ $T'$-simple, $C_s \le T'$, $E \le T'$, $R' \le H_0' := (T' \cap K_s) \vee E$, $[[C_s, R'], B'] = 1$, and $\mu(B', H_0', R') < \mu(B, H_0, R)$, such that any $(T' \cap K_s)$-simple $S_2 \le B'$ with $S_2 \not\le L_1$ yields a $(T \cap K_s)$-simple $S_1 \le B$ with $S_1 \not\le L_1$.
+\end{lemma}
+
+\begin{proof}
+Choose an $R'$-simple $U_0 \le B$; since $\bigvee_{t \in T} t U_0 t^{-1} = B \not\le L_1$, some $R'$-simple $U' = t_0 U_0 t_0^{-1} \le B$ satisfies $U' \not\le L_1$. As $R' \le H_0$ normalizes $B \cap L_1$, we have $U' \cap L_1 = 1$. Put $B' = \isoComp(R', B, U')$ and $T' = \stabSub(T, B')$; then $B' \not\le L_1$ and $B'$ is $T'$-simple by Lemma~\ref{lem:cm}(2). Since $H_0$ normalizes $C_s \vee E$, every $y = [c, x]$ ($c \in C_s$, $x \in R'$) lies in $R' \cap (C_s \vee E)$, so $[y, u] \in U' \cap L_1 = 1$ for all $u \in U'$; by $R'$-equivariance $y$ centralizes $B'$. Hence conjugation by any $c \in C_s$ realizes $\IrrIso(R', U', c U' c^{-1})$ (since $[c^{-1}, x^{-1}]$ fixes $U'$), giving $C_s \le T'$. Also $E \le T'$ and $R' \le H_0 \cap T' = (T' \cap K_s) \vee E = H_0'$. Either $|B'| < |B|$ (decreasing the leading digit of $\mu$ in base $M_G$) or $B' = B$, $T' = T$, $H_0' = H_0$, and $|R| < |R'|$. Finally, any $(T' \cap K_s)$-simple $S_2 \le B'$ outside $L_1$ is $(H_0 \cap T')$-simple, so $S_1 = \bigvee_{h \in H_0} h S_2 h^{-1} \le B$ is $H_0$-simple by Lemma~\ref{lem:cm}(3) and $(T \cap K_s)$-simple by Lemma~\ref{lem:cm}(4), with $S_1 \not\le L_1$.
+\end{proof}
+
+\begin{theorem}[Abelian exclusion; \leandecl{case\_abelian}{3557}]\label{thm:ab}
+Let $G$ be a finite group, $H \le G$ an HSC subgroup with chain $H = K_0 \lessdot K_1 \lessdot \dots \lessdot K_r = G$ ($r \ge 3$), and assume $K_0 \vee \core_G(K_j) = K_j$ for all $2 \le j \le r$. No abelian minimal normal subgroup $L \trianglelefteq G$ satisfies $L \le K_2$ and $K_0 \vee L = K_2$.
+\end{theorem}
+
+\begin{proof}
+Suppose such an $L$ exists, and set $L_1 = K_1 \cap L$. Since $K_0 \vee L = K_2$ and $L$ is abelian, $K_1 \vee L = K_2$, $L \not\le K_1$, and $L_1$ is $K_2$-normalized.
+
+\emph{Step~1 (Obstruction at $K_2$).} No $K_2$-simple $S \le L$ satisfies $S \not\le L_1$: otherwise $K_0 \vee S = K_2$, so $K_0 \vee (S \cap L_1) = (K_0 \vee S) \cap K_1 = K_1 > K_0$ forces $1 \ne S \cap L_1 \le S$, and $K_2$-simplicity gives $S \le L_1$.
+
+\emph{Step~2 (Affine links and $C_1$).} For $0 \le i < r$, set $N_i = \core_{K_{i+1}}(K_i)$, $P_i = K_{i+1} / N_i$, $M_i = \img(K_i, K_{i+1})$, and $q_i : K_{i+1} \to P_i$. As $L \cap N_1 = L_1 < L$, $V_1 = q_1(L) \trianglelefteq P_1$ is nontrivial abelian. By Proposition~\ref{prop:affine} and HSC homogeneity, there exist a prime $p$, $a \ge 1$, and $m_0 = |M_1| \ge 1$ such that $L$ is $G$-simple of exponent $p$, and each $(M_i, P_i)$ has $|M_i| = m_0$, $|K_i| = m_0 |N_i|$, and a unique minimal normal elementary abelian $p$-subgroup $V_i \trianglelefteq P_i$ of order $p^a$ satisfying Proposition~\ref{prop:affine}(1)--(4). Put $C_1 = \{k \in K_2 : [k, L] \le L_1\} \trianglelefteq K_2$; since $C_{P_1}(V_1) = V_1$, we have $C_1 = q_1^{-1}(V_1)$, so $|K_2| = m_0 |C_1|$. Moreover, for any $2 \le s \le i < r$ and any $K_s$-normalized $C_s \le K_s$ with $C_s \not\le N_i$, the hypothesis $K_0 \vee \core_G(K_i) = K_i$ gives $K_s \vee N_i = K_i$, so $q_i(C_s) \le M_i$ is nontrivial, $M_i$-normalized, and does not centralize $V_i$ (as $C_{P_i}(V_i) \cap M_i = V_i \cap M_i = 1$).
+
+\emph{Step~3 (Inner descent).} Fix $2 \le s < r$ and a $K_s$-normalized $C_s \le K_s$ with $\NormBy(K_s, L_1)$, $[C_s, L] \le L_1$, and $C_s \not\le N_i$ for all $s \le i < r$. By strong induction on $\mu(B, H_0, R)$ (with $H_0 = (T \cap K_s) \vee E$ as in Lemma~\ref{lem:enlarge}), we show that any $(B, T, E, R)$ with $B \le L$, $B \not\le L_1$, $B$ $T$-simple, $C_s \le T$, $E \le T$, $\NormBy(T, E)$, $[E, B] = 1$, $R \le H_0$, $\NormBy(T, R)$, and $[C_s, R] \le Q := C_R(B)$ admits a $(T \cap K_s)$-simple $S' \le B$ with $S' \not\le L_1$.
+
+Here $Q$ is $T$-normalized with no nontrivial normal $p$-subgroup in $R / Q$ by Lemma~\ref{lem:pfix}(2), and $Z = \{t \in T : [t, R] \le Q\}$ is $T$-normalized and contains $C_s$, $Q$, and $E$. We verify $T \cap K_k \le Z \vee (T \cap K_s)$ for $s \le k \le r$ by induction on $k$: given $t \in T \cap K_{i+1}$ ($s \le i < r$), write $q_i(t) = v m$ ($v \in V_i$, $m \in M_i$); for every $c \in q_i(C_s)$, $[c, v] \in q_i(Z \cap K_{i+1}) \cap V_i$, so Lemma~\ref{lem:comm}(2) gives $z \in Z \cap K_{i+1}$ with $q_i(z) = v$ and $z^{-1} t \in T \cap K_i$. At $k = r$, $T = Z \vee H_0$. If $Z \le H_0$, then $T = H_0$ and $B$ is $(T \cap K_s)$-simple by Lemma~\ref{lem:cm}(4). Otherwise $Z_C = \{z \in Z : w z w^{-1} \in H_0 \text{ for all } w \in Z\} < Z$ is $T$-normalized (since $T = Z \vee H_0$) and contains $Q$. Pick a minimal normal subgroup $A / Z_C$ of $Z / Z_C$; then $A \not\le H_0$, and taking the largest $s \le i < r$ with $A \not\le (Z \cap K_i) \vee Z_C$ yields $|A| = p^{b_A} |Z_C|$ and $A / Z_C$ elementary abelian of exponent $p$ by Lemma~\ref{lem:link}.
+\begin{itemize}
+\item If $[Z_C, B] = 1$, then $O = \bigvee_{t \in T} t A t^{-1}$ is $T$-normalized of order $p^b |Z_C|$ and centralizes $B$ by Lemma~\ref{lem:pfix}(2,3); setting $E' = E \vee O$ (\leandecl{sup\_normBy\_fix}{2856}) strictly enlarges $H_0$ (as $A \not\le H_0$) and decreases $\mu$.
+\item If $[Z_C, B] \ne 1$ and $Z_C \le R$, then Lemma~\ref{lem:centext} applied to $Q \le Z_C \le A$ supplies a $Z$-normalized $S_p = \{x \in A : x^p \in Q\}$ with $Z_0 \vee S_p = A$ ($Z_0 = Z_C$, so $S_p \not\le H_0$) and $|S_p| = p^{b_S} |Q|$; again $O = \bigvee_{t \in T} t S_p t^{-1}$ centralizes $B$ by Lemma~\ref{lem:pfix}(2,3), and $E' = E \vee O$ strictly enlarges $H_0$ and decreases $\mu$.
+\item If $Z_C \not\le R$, then $R' = R \vee Z_C \le H_0$ (\leandecl{sup\_normBy\_pair}{2878}) is $T$-normalized with $R < R'$, and Lemma~\ref{lem:enlarge} decreases $\mu$ and lifts the resulting simple subgroup.
+\end{itemize}
+
+\emph{Step~4 (Outer induction on $r - s$).} By strong induction on $r - s$, we refute the existence of $(s, E_0)$ with $2 \le s \le r$, $E_0 \trianglelefteq G$, $K_2 \vee E_0 = K_s$, and $[E_0, L] = 1$; taking $(2, 1)$ finishes the proof. If $s = r$, then $K_2 \vee E_0 = G$, making $L$ $K_2$-simple by Lemma~\ref{lem:cm}(4), against Step~1. For $2 \le s < r$, let $R_s = \core_G(K_s) \trianglelefteq G$.
+
+If $[R_s, L] = 1$, choose a minimal normal subgroup $A / R_s$ of $G / R_s$ (so $A \not\le K_s$) and the largest $s \le i < r$ with $A \not\le K_i$. Since $R_s \le N_i$, $q_i|_A$ factors onto $1 \ne q_i(A) \trianglelefteq P_i$, which contains $V_i$ by Proposition~\ref{prop:affine}(2). Lemma~\ref{lem:elemab} gives $|A| = p^{b_A} |R_s|$, Lemma~\ref{lem:pfix}(2) gives $[A, L] = 1$, and $E_0' = E_0 \vee A \trianglelefteq G$ satisfies $K_2 \vee E_0' = K_{j'}$ with $j' > s$, contradicting the induction hypothesis.
+
+If $[R_s, L] \ne 1$, put $C_s = C_1 \vee E_0 \trianglelefteq K_s$. Then $\NormBy(K_s, L_1)$, $[C_s, L] \le L_1$, and $C_1 \cap E_0 = K_2 \cap E_0$ yields $|K_s| = m_0 |C_s|$. Choose an $R_s$-simple $U \le L$ with $U \not\le L_1$; since $R_s \le K_s$ normalizes $L_1$, we have $U \cap L_1 = 1$. Set $B_1 = \isoComp(R_s, L, U)$, $T_1 = \stabSub(G, B_1)$, and $Q_1 = C_{R_s}(B_1)$. Then $B_1 \not\le L_1$ is $T_1$-simple by Lemma~\ref{lem:cm}(2), $C_s \cap R_s \le Q_1$ (as $[C_s \cap R_s, U] \le U \cap L_1 = 1$), and $Q_1 < R_s$ (else $R_s \trianglelefteq G$ centralizes $\bigvee_{g \in G} g B_1 g^{-1} = L$). For every $s \le i < r$, we must have $C_s \not\le N_i$: otherwise $K_s \vee N_i = K_i$, $|K_s| = m_0 |C_s|$, and $|K_i| = m_0 |N_i|$ force $|C_s| = |K_s \cap N_i|$ and hence $R_s \le K_s \cap N_i = C_s$, giving $R_s \le Q_1$. Moreover, $[C_s, R_s] \le C_s \cap R_s \le Q_1$, whence $C_s \le T_1$. Step~3 applied to $(B_1, T_1, 1, R_s)$ yields a $(T_1 \cap K_s)$-simple $S_0 \le B_1$ with $S_0 \not\le L_1$; Lemma~\ref{lem:cm}(3) (for $R_s \le K_s \le G$) makes $S' = \bigvee_{k \in K_s} k S_0 k^{-1} \le L$ $K_s$-simple with $S' \not\le L_1$, and Lemma~\ref{lem:cm}(4) (using $K_s = K_2 \vee E_0$) makes $S'$ $K_2$-simple, contradicting Step~1.
+\end{proof}
+
+\section{Proof of the Main Theorems and Explicit Families}\label{sec:main}
+
+\subsection{Proof of Theorems~\ref{thm:main} and~\ref{thm:sup} and Corollaries~\ref{cor:mono} and~\ref{cor:pair}}\label{subsec:mainproof}
+
+\begin{theorem}[Main induction; \leandecl{hsc\_sup\_normalCore\_aux}{4713}]\label{thm:aux}
+For every finite group $G$, every HSC subgroup $H \le G$ with chain $H = K_0 \lessdot K_1 \lessdot \dots \lessdot K_r = G$, and every $1 \le j \le r$, one has $H \vee \core_G(K_j) = K_j$.
+\end{theorem}
+
+\begin{proof}
+We use strong induction on $r$ and then on $n = |G|$. The case $j = r$ is trivial ($K_r = G = \core_G(G)$), so assume $1 \le j < r$ and thus $r \ge 2$.
+
+For $r = 2$ ($j = 1$), set $N_0 = \core_{K_1}(K_0)$ and $N_1 = \core_G(K_1)$. Homogeneity gives $|K_1 / N_1| = |K_0 / N_0|$, i.e., $|K_1| \cdot |N_0| = |K_0| \cdot |N_1|$. If $K_0 \vee N_1 \ne K_1$, then $N_1 \le K_0$ and hence $N_1 \le N_0$ (as $N_1 \trianglelefteq G$), yielding $|K_1| \le |K_0|$, impossible.
+
+For $r \ge 3$, Lemma~\ref{lem:stab}(1) gives an HSC chain $K_1 \lessdot \dots \lessdot K_r = G$ of length $r - 1$, so $K_1 \vee \core_G(K_m) = K_m$ for all $2 \le m \le r$. If $N = \core_G(H) \ne 1$, applying the inner induction hypothesis to $\pi(H) \le G / N$ via Lemma~\ref{lem:stab}(2) and pulling back along $\pi$ (using $\pi^{-1}(\core_{G/N}(\pi(K_j))) = \core_G(K_j)$) yields $H \vee \core_G(K_j) = K_j$. Assume therefore $\core_G(H) = 1$. If $H \vee \core_G(K_1) = K_1$, then for every $2 \le m \le r$ we also get $K_m = K_1 \vee \core_G(K_m) = H \vee \core_G(K_m)$. Suppose finally that $H \vee \core_G(K_1) \ne K_1$. Then $\core_G(K_1) \le H$, so $\core_G(K_1) = 1$. Since $K_1 \vee \core_G(K_2) = K_2 > K_1$, we have $\core_G(K_2) \not\le K_1$, forcing $H \vee \core_G(K_2) = K_2$ and consequently $H \vee \core_G(K_m) = K_m$ for all $2 \le m \le r$. Choosing a minimal normal subgroup $L \trianglelefteq G$ inside $\core_G(K_2) \ne 1$, we have $L \not\le K_1$ (as $\core_G(K_1) = 1$) and thus $K_0 \vee L = K_2$, contradicting Theorem~\ref{thm:ab} if $L$ is abelian and Theorem~\ref{thm:nonab} if $L$ is non-abelian.
+\end{proof}
+
+\begin{proof}[Proof of Theorems~\ref{thm:sup} and~\ref{thm:main} and Corollaries~\ref{cor:mono} and~\ref{cor:pair}]
+Given $H < K$, Lemma~\ref{lem:enum}(1) writes $K = K_j$ with $1 \le j \le r$, so Theorem~\ref{thm:aux} yields Theorem~\ref{thm:sup}. For Corollary~\ref{cor:mono}, if $H \le K_1 < K_2$, then $K_1 \le G$ is HSC by Lemma~\ref{lem:stab}(1), so $K_1 \vee \core_G(K_2) = K_2$, preventing $\core_G(K_1) = \core_G(K_2)$. For Corollary~\ref{cor:pair}, any distinct $K_1, K_2 \in [H, G]$ are comparable; if $K_1 < K_2$, then $K_1 \vee \core_G(K_2) = K_2$ and Lemma~\ref{lem:dc} gives $K_1 g K_2 = K_2 g K_1$, while $K_2 < K_1$ follows by symmetry. Specializing to $K_1 = H < K < G$ yields Theorem~\ref{thm:main}.
+\end{proof}
+
+\subsection{Explicit infinite families of arbitrary length}
+First, for any odd prime $p$, divisor $q > 1$ of $p - 1$, unit $u \in (\Z / p^r \Z)^\times$ of order $q$ (e.g.\ $p = 3$, $q = 2$, $u = -1$), and $r \ge 2$, the inclusion $H = \{0\} \rtimes C_q \le (\Z / p^r \Z) \rtimes_u C_q = G$ is core-free HSC of length $r$ with intermediate subgroups $K_i = (p^{r-i} \Z / p^r \Z) \rtimes C_q$ ($0 \le i \le r$), reduced links $(C_q \lessdot \F_p \rtimes C_q)$, and non-normal $K_0, \dots, K_{r-1}$ factored as $H \cdot \core_G(K_i)$ with $\core_G(K_i) = p^{r-i} \Z / p^r \Z$. Second, every finite primitive link (affine or non-abelian) occurs for all $r \ge 1$:
+
+\begin{proposition}[Iterated wreath-product HSC inclusions]\label{prop:wreath}
+Let $(M_0, P_0)$ be a finite primitive pair of index $d \ge 2$, acting faithfully on $\{1, \dots, d\}$ with $M_0 = \Stab_{P_0}(1)$. Set $G_0 = K_{0, 0} = 1$ and, for $r \ge 1$,
+\[
+G_r = G_{r-1}^d \rtimes P_0, \qquad K_{r, i} = (K_{r-1, i} \times G_{r-1}^{d-1}) \rtimes M_0 \;\; (0 \le i < r), \qquad K_{r, r} = G_r,
+\]
+with $H_r = K_{r, 0}$. For every $r \ge 1$, $H_r \le G_r$ is core-free HSC of length $r$, index $d^r$, and order $|P_0|^{(d^r - 1)/(d - 1)}$, with $[H_r, G_r] = \{K_{r, 0}, \dots, K_{r, r}\}$, every link isomorphic to $(M_0, P_0)$, and $\core_{G_r}(K_{r, i}) = G_i^{d^{r-i}}$; for $r \ge 3$ and $0 \le i \le r - 2$, $\core_{K_{r, i+1}}(K_{r, i})$ strictly contains $\core_{G_r}(K_{r, i})$ and is not normal in $G_r$.
+\end{proposition}
+
+\begin{proof}
+We induct on $r$, the base $r = 1$ being $M_0 \lessdot P_0$. For $r \ge 2$, let $H_r \le X \le G_r$ and let $\pi : G_r \to P_0$ be the top projection, so $K_{r, r-1} = \pi^{-1}(M_0)$. If $X \le K_{r, r-1}$, then $(\{1\} \times G_{r-1}^{d-1}) \rtimes M_0 \le H_r \le X$ forces $X = (X_1 \times G_{r-1}^{d-1}) \rtimes M_0$ with $H_{r-1} \le X_1 \le G_{r-1}$, hence $X = K_{r, i}$ ($0 \le i < r$) by induction. If $X \not\le K_{r, r-1}$, then $\pi(X) = P_0$ by maximality of $M_0$; choosing $x = ((f_1, \dots, f_d), \sigma) \in X$ with $\sigma(1) = j \ne 1$ and conjugating base elements of $H_r$ supported in coordinate $j$ by $x^{-1}$ yields $G_{r-1} \times \{1\}^{d-1} \le X$, hence $G_{r-1}^d \le X$ and $X = G_r$. Now $\core_{G_r}(K_{r, r-1}) = G_{r-1}^d$ gives $(K_{r, r-1} \lessdot G_r) \sim (M_0 \lessdot P_0)$, while for $0 \le i < r - 1$ the first-coordinate projection $K_{r, i+1} \to K_{r-1, i+1}$ induces $(K_{r, i} \lessdot K_{r, i+1}) \sim (K_{r-1, i} \lessdot K_{r-1, i+1}) \sim (M_0 \lessdot P_0)$, with $\core_{G_r}(K_{r, i}) = (\core_{G_{r-1}}(K_{r-1, i}))^d = G_i^{d^{r-i}}$ strictly contained in $\core_{K_{r, i+1}}(K_{r, i}) = (\core_{K_{r-1, i+1}}(K_{r-1, i}) \times G_{r-1}^{d-1}) \rtimes M_0$, which is not normal in $G_r$ by transitivity of $P_0$.
+\end{proof}
+
+\section{Formalization in Lean~4}\label{sec:lean}
+
+The complete proof is mechanized in Lean~4 in \texttt{Mathoverflow160577.lean} (5,139 lines, namespace \texttt{Mathoverflow160577}), importing only \texttt{Mathlib.GroupTheory.PGroup}. Table~\ref{tab:structure} records the modular structure across all $102$ declarations ($9$ public---the five definitions and instance of Definition~\ref{def:hsc} and the four exported theorems {\let\_\leandus\texttt{hsc\_sup\_normalCore\_eq}}, {\let\_\leandus\texttt{hsc\_normalCore\_strictMono}}, {\let\_\leandus\texttt{hsc\_pairwise\_double\_coset\_comm}}, and {\let\_\leandus\texttt{mathoverflow\_160577}}---together with $93$ private helper definitions and theorems).
+
+\begin{table}[ht]
+\centering
+\caption{Modular decomposition of \texttt{Mathoverflow160577.lean} ($102$ declarations).}\label{tab:structure}
+\small
+\begin{tabular}{@{}lcrl@{}}
+\toprule
+Component & Lines & Decls & Principal declarations \\
+\midrule
+Public definitions & 62--86 & 5 & \texttt{core}, \texttt{core\_normal}, \texttt{img}, \texttt{IncEquiv}, \texttt{HSC} \\
+1.\ Chain structure & 87--660 & 30 & \texttt{double\_coset\_comm\_of\_sup\_normal}, \texttt{HSC.quotient} \\
+2.\ Primitive pairs & 661--882 & 8 & \texttt{IsPrimPair.affine\_structure}, \texttt{of\_disjoint\_normals} \\
+3.\ Non-abelian case & 883--1673 & 11 & \texttt{isSemisimpleNonAb\_of\_minNormal}, \texttt{case\_nonabelian} \\
+4.\ Clifford toolkit & 1674--2851 & 36 & \texttt{mackey\_orbit\_irr}, \texttt{central\_ext\_ptorsion} \\
+5.\ Abelian case & 2852--4707 & 7 & \texttt{clifford\_enlarge\_step}, \texttt{case\_abelian} \\
+6.\ Main induction & 4708--5139 & 5 & \texttt{hsc\_sup\_normalCore\_eq}, \texttt{mathoverflow\_160577} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All four exported theorems compile without warnings under \texttt{-DwarningAsError=true} and the Mathlib standard linter set (\texttt{-Dweak.linter.\allowbreak mathlibStandardSet=true}) at default heartbeat limits, contain no \texttt{sorry}, \texttt{decide}, or \texttt{native\_decide}, depend solely on the standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}, and pass mechanical checking against \texttt{Challenge.lean} via \texttt{comparator}.
+
+\begin{thebibliography}{99}
+\raggedright
+
+\bibitem{Baer1957}
+R.~Baer, \emph{Classes of finite groups and their properties}, Illinois J.\ Math.\ \textbf{1} (1957), no.~2, 115--187, \href{https://doi.org/10.1215/ijm/1255379396}{doi:10.1215/ijm/1255379396}.
+
+\bibitem{BalodiPalcoux2018}
+M.~Balodi and S.~Palcoux, \emph{On Boolean intervals of finite groups}, J.\ Combin.\ Theory Ser.~A \textbf{157} (2018), 49--69, \href{https://doi.org/10.1016/j.jcta.2018.02.004}{doi:10.1016/j.jcta.2018.02.004}.
+
+\bibitem{Clifford1937}
+A.~H.~Clifford, \emph{Representations induced in an invariant subgroup}, Ann.\ of Math.~(2) \textbf{38} (1937), no.~3, 533--550, \href{https://doi.org/10.2307/1968599}{doi:10.2307/1968599}.
+
+\bibitem{DixonMortimer1996}
+J.~D.~Dixon and B.~Mortimer, \emph{Permutation Groups}, Graduate Texts in Mathematics, vol.~163, Springer-Verlag, New York, 1996, \href{https://doi.org/10.1007/978-1-4612-0731-3}{doi:10.1007/978-1-4612-0731-3}.
+
+\bibitem{MO160577}
+S.~Palcoux, \emph{Are the homogeneous single chain subfactors, Dedekind?}, MathOverflow Question~160577 (asked March~16, 2014; edited April~3, 2014), \url{https://mathoverflow.net/questions/160577}.
+
+\bibitem{MO162643}
+S.~Palcoux, \emph{Double coset relation for unique intermediate subgroup (with homogeneity)}, MathOverflow Question~162643 (asked March~24, 2014), \url{https://mathoverflow.net/questions/162643}.
+
+\bibitem{PalcouxHolt2014}
+S.~Palcoux and D.~Holt, \emph{Unique intermediate subgroup and double coset relation~I} and \emph{II}, Mathematics Stack Exchange Questions~720542 and~723730 (2014), \url{https://math.stackexchange.com/questions/720542} and \url{https://math.stackexchange.com/questions/723730}.
+
+\bibitem{Palcoux2018}
+S.~Palcoux, \emph{Ore's theorem on cyclic subfactor planar algebras and beyond}, Pacific J.\ Math.\ \textbf{292} (2018), no.~1, 203--221, \href{https://doi.org/10.2140/pjm.2018.292.203}{doi:10.2140/pjm.2018.292.203}.
+
+\bibitem{Schmidt1994}
+R.~Schmidt, \emph{Subgroup Lattices of Groups}, De Gruyter Expositions in Mathematics, vol.~14, Walter de Gruyter, Berlin, 1994, \href{https://doi.org/10.1515/9783110868647}{doi:10.1515/9783110868647}.
+
+\bibitem{Teruya1998}
+T.~Teruya, \emph{Normal intermediate subfactors}, J.\ Math.\ Soc.\ Japan \textbf{50} (1998), no.~2, 469--490, \href{https://doi.org/10.2969/jmsj/05020469}{doi:10.2969/jmsj/05020469}.
+
+\bibitem{Watatani1996}
+Y.~Watatani, \emph{Lattices of intermediate subfactors}, J.\ Funct.\ Anal.\ \textbf{140} (1996), no.~2, 312--334, \href{https://doi.org/10.1006/jfan.1996.0110}{doi:10.1006/jfan.1996.0110}.
+
+\end{thebibliography}
+
+\end{document}
